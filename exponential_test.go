@@ -38,6 +38,22 @@ func TestBackOff(t *testing.T) {
 	}
 }
 
+func TestBackOffCapsInitialInterval(t *testing.T) {
+	for _, mode := range []string{"first use", "after reset"} {
+		t.Run(mode, func(t *testing.T) {
+			exp := NewExponentialBackOff()
+			exp.MaxInterval = 20 * time.Millisecond
+			exp.RandomizationFactor = 0
+
+			if mode == "after reset" {
+				exp.Reset()
+			}
+			assertEquals(t, exp.MaxInterval, exp.NextBackOff())
+			assertEquals(t, exp.MaxInterval, exp.NextBackOff())
+		})
+	}
+}
+
 func TestGetRandomizedInterval(t *testing.T) {
 	// 33% chance of being 1.
 	assertEquals(t, 1, getRandomValueFromInterval(0.5, 0, 2))
