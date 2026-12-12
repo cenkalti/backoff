@@ -82,6 +82,26 @@ func TestBackOffRandomizedOverflow(t *testing.T) {
 	}
 }
 
+func TestBackOffNeverNegative(t *testing.T) {
+	// A randomization factor above 1 makes the low end of the interval
+	// negative; the delay must clamp to zero instead of going negative
+	// (a negative result could even collide with the Stop sentinel).
+	assertEquals(t, 0, getRandomValueFromInterval(2, 0, 100))
+	assertEquals(t, 0, getRandomValueFromInterval(0.5, 0, -100))
+	assertEquals(t, 0, getRandomValueFromInterval(0, 0.5, -100))
+	assertEquals(t, 0, getRandomValueFromInterval(math.NaN(), 0.5, 100))
+
+	exp := NewExponentialBackOff()
+	exp.InitialInterval = time.Second
+	exp.RandomizationFactor = 2
+	exp.Reset()
+	for range 100 {
+		if next := exp.NextBackOff(); next < 0 {
+			t.Fatalf("NextBackOff() = %d, want non-negative", next)
+		}
+	}
+}
+
 func assertEquals(t *testing.T, expected, value time.Duration) {
 	if expected != value {
 		t.Errorf("got: %d, expected: %d", value, expected)
