@@ -106,7 +106,10 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 //	[currentInterval - randomizationFactor * currentInterval, currentInterval + randomizationFactor * currentInterval].
 func getRandomValueFromInterval(randomizationFactor, random float64, currentInterval time.Duration) time.Duration {
 	if randomizationFactor == 0 {
-		return currentInterval // make sure no randomness is used when randomizationFactor is 0.
+		// Make sure no randomness is used when randomizationFactor is 0.
+		// A negative interval still clamps to zero: NextBackOff must not
+		// return a negative delay other than the Stop sentinel.
+		return max(currentInterval, 0)
 	}
 	var delta = randomizationFactor * float64(currentInterval)
 	var minInterval = float64(currentInterval) - delta
@@ -119,6 +122,13 @@ func getRandomValueFromInterval(randomizationFactor, random float64, currentInte
 	// float64(math.MaxInt64) rounds up to 2^63, which does not fit in a Duration.
 	if value >= float64(math.MaxInt64) {
 		return math.MaxInt64
+	}
+	// A randomization factor above 1, a negative interval, or a NaN factor
+	// puts the low end below zero. Clamp to zero rather than returning a
+	// negative delay, which could collide with the Stop sentinel (-1).
+	// The negated comparison also catches NaN.
+	if !(value > 0) {
+		return 0
 	}
 	return time.Duration(value)
 }
