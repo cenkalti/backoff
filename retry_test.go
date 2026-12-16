@@ -785,3 +785,35 @@ func TestRetryCancelledBeforeNextAttempt(t *testing.T) {
 		}
 	})
 }
+
+// https://github.com/cenkalti/backoff/issues/200
+func TestRetryMaxElapsedTimeConsumedByNotify(t *testing.T) {
+	opErr := errors.New("operation error")
+	attempts := 0
+
+	res, err := Retry(
+		context.Background(),
+		func() (int, error) {
+			attempts++
+			return 7, opErr
+		},
+		WithBackOff(&ZeroBackOff{}),
+		WithMaxTries(2),
+		WithMaxElapsedTime(50*time.Millisecond),
+		WithNotify(func(error, time.Duration) { time.Sleep(80 * time.Millisecond) }),
+		withTimer(&testTimer{}),
+	)
+
+	if attempts != 1 {
+		t.Errorf("attempts = %d, want 1", attempts)
+	}
+	if !errors.Is(err, ErrMaxElapsedTime) {
+		t.Errorf("ErrMaxElapsedTime not in result: %v", err)
+	}
+	if !errors.Is(err, opErr) {
+		t.Errorf("operation error not in result: %v", err)
+	}
+	if res != 7 {
+		t.Errorf("res = %d, want 7", res)
+	}
+}
