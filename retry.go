@@ -191,6 +191,12 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 			if cerr := context.Cause(ctx); cerr != nil {
 				return res, &RetryError{LastErr: lastErr, Cause: cerr}
 			}
+
+			// The notifier may have used up the remaining elapsed time, so the budget is checked again
+			// before starting another wait.
+			if args.MaxElapsedTime > 0 && next > args.MaxElapsedTime-time.Since(startedAt) {
+				return res, &RetryError{LastErr: lastErr, Cause: ErrMaxElapsedTime}
+			}
 		}
 
 		// Wait for the next backoff period or context cancellation.
