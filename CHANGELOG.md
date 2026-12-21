@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.0.4] - 2026-12-21
+
+### Fixed
+
+- `WithMaxElapsedTime` now counts time spent in `WithNotify`: the remaining budget is rechecked after `Notify` returns, so a slow notifier can no longer cause an attempt past the limit. ([#200](https://github.com/cenkalti/backoff/issues/200))
+- `ExponentialBackOff` caps the first interval at `MaxInterval`. Previously the first delay used `InitialInterval` uncapped, even when it was larger than `MaxInterval`. ([#202](https://github.com/cenkalti/backoff/pull/202))
+- `ExponentialBackOff` no longer returns a negative delay, which could equal `Stop` and end `Retry` early. A negative interval or a NaN `RandomizationFactor` now yields zero. ([#203](https://github.com/cenkalti/backoff/pull/203))
+
+### Changed
+
+- `RandomizationFactor` is limited to [0, 1]: a larger value acts as 1, and a negative value disables randomization. ([#203](https://github.com/cenkalti/backoff/pull/203))
+
 ## [7.0.3] - 2026-11-01
 
 ### Fixed
