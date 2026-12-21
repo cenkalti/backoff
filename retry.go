@@ -130,6 +130,13 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 	defer args.Timer.Stop()
 
 	startedAt := time.Now()
+
+	// overBudget reports whether waiting next would overrun the elapsed-time
+	// limit. Written as a subtraction so a large next cannot overflow.
+	overBudget := func(next time.Duration) bool {
+		return args.MaxElapsedTime > 0 && next > args.MaxElapsedTime-time.Since(startedAt)
+	}
+
 	args.BackOff.Reset()
 	for numTries := uint(1); ; numTries++ {
 		// Execute the operation.
@@ -184,7 +191,7 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 		}
 
 		// Stop retrying if maximum elapsed time exceeded.
-		if args.MaxElapsedTime > 0 && next > args.MaxElapsedTime-time.Since(startedAt) {
+		if overBudget(next) {
 			return res, &RetryError{LastErr: lastErr, Cause: ErrMaxElapsedTime}
 		}
 
@@ -198,7 +205,7 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 
 		// Notify may have consumed the remaining elapsed-time budget; re-check
 		// it before starting a wait that would overrun the limit.
-		if args.MaxElapsedTime > 0 && next > args.MaxElapsedTime-time.Since(startedAt) {
+		if overBudget(next) {
 			return res, &RetryError{LastErr: lastErr, Cause: ErrMaxElapsedTime}
 		}
 
