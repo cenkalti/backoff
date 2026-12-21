@@ -76,6 +76,9 @@ func NewExponentialBackOff() *ExponentialBackOff {
 // Reset must be called before using b.
 func (b *ExponentialBackOff) Reset() {
 	b.currentInterval = b.InitialInterval
+	if b.MaxInterval > 0 && b.currentInterval > b.MaxInterval {
+		b.currentInterval = b.MaxInterval
+	}
 }
 
 // NextBackOff calculates the next backoff interval using the formula:
@@ -83,7 +86,7 @@ func (b *ExponentialBackOff) Reset() {
 //	Randomized interval = RetryInterval * (1 ± RandomizationFactor)
 func (b *ExponentialBackOff) NextBackOff() time.Duration {
 	if b.currentInterval == 0 {
-		b.currentInterval = b.InitialInterval
+		b.Reset()
 	}
 
 	next := getRandomValueFromInterval(b.RandomizationFactor, rand.Float64(), b.currentInterval)
