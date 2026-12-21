@@ -116,6 +116,20 @@ func ExampleRetry_outcomes() {
 	// Output: ok
 }
 
+func ExampleLastError() {
+	errNotFound := errors.New("not found")
+	operation := func() (string, error) {
+		return "", backoff.Permanent(errNotFound)
+	}
+
+	_, err := backoff.Retry(context.Background(), operation)
+	fmt.Println(err)
+	fmt.Println(backoff.LastError(err))
+	// Output:
+	// backoff: permanent error (last error: not found)
+	// not found
+}
+
 func ExampleTicker() {
 	// An operation that may fail.
 	operation := func() (string, error) {

@@ -24,7 +24,8 @@ var (
 // last error returned by the operation (LastErr) together with the reason
 // retrying stopped (Cause), so callers never lose either piece of information.
 //
-// Inspect it with [errors.Is], [errors.As], or [AsRetryError]:
+// Inspect it with [errors.Is], [errors.As], or [AsRetryError], or use
+// [LastError] to get only the operation's error:
 //
 //	result, err := backoff.Retry(ctx, op)
 //	switch {
@@ -70,6 +71,18 @@ func AsRetryError(err error) *RetryError {
 	var re *RetryError
 	errors.As(err, &re)
 	return re
+}
+
+// LastError returns the last operation error when err is a [*RetryError],
+// and err otherwise (including nil). Use it to report the operation's own
+// error, as Retry did before v6, when the reason retrying stopped does not
+// matter. It does not search err's chain: an error that wraps a RetryError is
+// returned unchanged, so its added context is kept.
+func LastError(err error) error {
+	if re, ok := err.(*RetryError); ok && re.LastErr != nil {
+		return re.LastErr
+	}
+	return err
 }
 
 // permanent marks an operation error as non-retriable. It is an internal

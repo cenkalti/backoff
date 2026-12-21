@@ -859,3 +859,29 @@ func TestRetryCancelledBeforeNextAttempt(t *testing.T) {
 		}
 	})
 }
+
+func TestLastError(t *testing.T) {
+	opErr := errors.New("op failed")
+	re := &RetryError{LastErr: opErr, Cause: ErrExhausted}
+	noLastErr := &RetryError{Cause: ErrExhausted}
+	wrapped := fmt.Errorf("upload: %w", re)
+	plain := errors.New("plain")
+
+	for _, tc := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"nil", nil, nil},
+		{"retry error", re, opErr},
+		{"retry error without last error", noLastErr, noLastErr},
+		{"wrapped retry error", wrapped, wrapped},
+		{"plain error", plain, plain},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := LastError(tc.err); got != tc.want {
+				t.Fatalf("LastError() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
