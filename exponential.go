@@ -27,6 +27,10 @@ For example, given the following parameters:
 the actual backoff period used in the next retry attempt will range between 1 and 3 seconds,
 multiplied by the exponential, that is, between 2 and 6 seconds.
 
+RandomizationFactor is limited to [0, 1]: a larger value acts as 1, so the
+randomized interval stays between 0 and twice the RetryInterval, and a negative
+value disables randomization.
+
 Note: MaxInterval caps the RetryInterval and not the randomized interval.
 
 Example: Given the following default arguments, for 9 tries the sequence will be:
@@ -105,6 +109,16 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 //
 //	[currentInterval - randomizationFactor * currentInterval, currentInterval + randomizationFactor * currentInterval].
 func getRandomValueFromInterval(randomizationFactor, random float64, currentInterval time.Duration) time.Duration {
+	// Limit the factor to [0, 1]. Above 1 the low end of the range would be
+	// negative and clamp to zero, turning a share of the waits into immediate
+	// retries; at 1 the range is [0, 2*currentInterval] with the same mean.
+	// A negative factor means no jitter. NaN falls through both comparisons
+	// and is caught by the clamp below.
+	if randomizationFactor > 1 {
+		randomizationFactor = 1
+	} else if randomizationFactor < 0 {
+		randomizationFactor = 0
+	}
 	if randomizationFactor == 0 {
 		// Make sure no randomness is used when randomizationFactor is 0.
 		// A negative interval still clamps to zero: NextBackOff must not
@@ -123,10 +137,9 @@ func getRandomValueFromInterval(randomizationFactor, random float64, currentInte
 	if value >= float64(math.MaxInt64) {
 		return math.MaxInt64
 	}
-	// A randomization factor above 1, a negative interval, or a NaN factor
-	// puts the low end below zero. Clamp to zero rather than returning a
-	// negative delay, which could collide with the Stop sentinel (-1).
-	// The negated comparison also catches NaN.
+	// A negative interval or a NaN factor puts the value below zero. Clamp
+	// to zero rather than returning a negative delay, which could collide
+	// with the Stop sentinel (-1). The negated comparison also catches NaN.
 	if !(value > 0) {
 		return 0
 	}
