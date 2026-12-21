@@ -131,6 +131,21 @@ func TestRandomizationFactorLimited(t *testing.T) {
 	assertEquals(t, 100, getRandomValueFromInterval(-0.5, 1, 100))
 }
 
+func TestMultiplierBelowOneKeepsIntervalConstant(t *testing.T) {
+	for _, m := range []float64{1, 0.5, 0, -2, math.NaN()} {
+		exp := NewExponentialBackOff()
+		exp.InitialInterval = time.Second
+		exp.RandomizationFactor = 0
+		exp.Multiplier = m
+		exp.Reset()
+		for i := range 10 {
+			if next := exp.NextBackOff(); next != time.Second {
+				t.Fatalf("Multiplier=%v: NextBackOff() #%d = %v, want 1s", m, i+1, next)
+			}
+		}
+	}
+}
+
 func assertEquals(t *testing.T, expected, value time.Duration) {
 	if expected != value {
 		t.Errorf("got: %d, expected: %d", value, expected)

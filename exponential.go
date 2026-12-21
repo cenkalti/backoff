@@ -31,6 +31,9 @@ RandomizationFactor is limited to [0, 1]: a larger value acts as 1, so the
 randomized interval stays between 0 and twice the RetryInterval, and a negative
 value disables randomization.
 
+A Multiplier that is not above 1 acts as 1: the interval stays at
+InitialInterval instead of shrinking or jumping to MaxInterval.
+
 Note: MaxInterval caps the RetryInterval and not the randomized interval.
 
 Example: Given the following default arguments, for 9 tries the sequence will be:
@@ -100,6 +103,12 @@ func (b *ExponentialBackOff) NextBackOff() time.Duration {
 
 // Increments the current interval by multiplying it with the multiplier.
 func (b *ExponentialBackOff) incrementCurrentInterval() {
+	// A Multiplier below 1 would shrink the interval toward zero (where
+	// NextBackOff resets it), and a negative one jumps straight to
+	// MaxInterval. Treat anything not above 1, including NaN, as 1.
+	if !(b.Multiplier > 1) {
+		return
+	}
 	// Check for overflow, if overflow is detected set the current interval to the max interval.
 	if float64(b.currentInterval) >= float64(b.MaxInterval)/b.Multiplier {
 		b.currentInterval = b.MaxInterval
