@@ -151,3 +151,36 @@ func assertEquals(t *testing.T, expected, value time.Duration) {
 		t.Errorf("got: %d, expected: %d", value, expected)
 	}
 }
+
+func TestBackOffNonPositiveMaxIntervalMeansNoCap(t *testing.T) {
+	for _, maxInterval := range []time.Duration{0, -time.Second} {
+		exp := NewExponentialBackOff()
+		exp.InitialInterval = 500 * time.Millisecond
+		exp.RandomizationFactor = 0
+		exp.Multiplier = 2
+		exp.MaxInterval = maxInterval
+		exp.Reset()
+
+		for _, expected := range []time.Duration{
+			500 * time.Millisecond,
+			time.Second,
+			2 * time.Second,
+			4 * time.Second,
+		} {
+			assertEquals(t, expected, exp.NextBackOff())
+		}
+	}
+}
+
+func TestBackOffNoCapDoesNotOverflow(t *testing.T) {
+	exp := NewExponentialBackOff()
+	exp.InitialInterval = math.MaxInt64 / 2
+	exp.RandomizationFactor = 0
+	exp.Multiplier = 2.1
+	exp.MaxInterval = 0
+	exp.Reset()
+
+	assertEquals(t, math.MaxInt64/2, exp.NextBackOff())
+	assertEquals(t, math.MaxInt64, exp.NextBackOff())
+	assertEquals(t, math.MaxInt64, exp.NextBackOff())
+}
