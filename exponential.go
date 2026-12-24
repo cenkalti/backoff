@@ -34,6 +34,9 @@ value disables randomization.
 A Multiplier that is not above 1 acts as 1: the interval stays at
 InitialInterval instead of shrinking or jumping to MaxInterval.
 
+A MaxInterval that is not positive means no cap: the interval keeps
+growing by Multiplier (up to the largest representable duration).
+
 Note: MaxInterval caps the RetryInterval and not the randomized interval.
 
 Example: Given the following default arguments, for 9 tries the sequence will be:
@@ -109,9 +112,14 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 	if !(b.Multiplier > 1) {
 		return
 	}
-	// Check for overflow, if overflow is detected set the current interval to the max interval.
-	if float64(b.currentInterval) >= float64(b.MaxInterval)/b.Multiplier {
-		b.currentInterval = b.MaxInterval
+	// Non-positive MaxInterval means no cap, as in Reset.
+	limit := b.MaxInterval
+	if limit <= 0 {
+		limit = math.MaxInt64
+	}
+	// Check for overflow, if overflow is detected set the current interval to the limit.
+	if float64(b.currentInterval) >= float64(limit)/b.Multiplier {
+		b.currentInterval = limit
 	} else {
 		b.currentInterval = time.Duration(float64(b.currentInterval) * b.Multiplier)
 	}
