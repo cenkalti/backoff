@@ -184,3 +184,16 @@ func TestBackOffNoCapDoesNotOverflow(t *testing.T) {
 	assertEquals(t, math.MaxInt64, exp.NextBackOff())
 	assertEquals(t, math.MaxInt64, exp.NextBackOff())
 }
+
+func TestBackOffNonPositiveInitialIntervalUsesDefault(t *testing.T) {
+	for _, initial := range []time.Duration{0, -time.Second} {
+		exp := &ExponentialBackOff{InitialInterval: initial, Multiplier: 2, MaxInterval: time.Minute}
+		for _, expected := range []time.Duration{
+			DefaultInitialInterval,
+			2 * DefaultInitialInterval,
+			4 * DefaultInitialInterval,
+		} {
+			assertEquals(t, expected, exp.NextBackOff())
+		}
+	}
+}

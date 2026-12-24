@@ -34,6 +34,9 @@ value disables randomization.
 A Multiplier that is not above 1 acts as 1: the interval stays at
 InitialInterval instead of shrinking or jumping to MaxInterval.
 
+An InitialInterval that is not positive acts as DefaultInitialInterval,
+so a struct literal that omits it still backs off. Use ZeroBackOff for no delay.
+
 A MaxInterval that is not positive means no cap: the interval keeps
 growing by Multiplier (up to the largest representable duration).
 
@@ -86,6 +89,9 @@ func NewExponentialBackOff() *ExponentialBackOff {
 // Reset must be called before using b.
 func (b *ExponentialBackOff) Reset() {
 	b.currentInterval = b.InitialInterval
+	if b.currentInterval <= 0 {
+		b.currentInterval = DefaultInitialInterval
+	}
 	if b.MaxInterval > 0 && b.currentInterval > b.MaxInterval {
 		b.currentInterval = b.MaxInterval
 	}
