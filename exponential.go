@@ -112,12 +112,7 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 	if !(b.Multiplier > 1) {
 		return
 	}
-	// A non-positive MaxInterval means no cap (as in Reset, which only
-	// caps the initial interval when MaxInterval is positive). Use the
-	// largest representable duration as the limit so the growth still
-	// saturates instead of overflowing. Without this, a zero MaxInterval
-	// reset the interval to InitialInterval on every call and a negative
-	// one made every subsequent delay zero.
+	// Non-positive MaxInterval means no cap, as in Reset.
 	limit := b.MaxInterval
 	if limit <= 0 {
 		limit = math.MaxInt64
