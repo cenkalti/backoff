@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.1.1] - 2026-12-23
+
+### Fixed
+
+- `ExponentialBackOff` treats a `MaxInterval` of zero or below as no cap, as `Reset` already did. Previously zero kept the interval at `InitialInterval`, and a negative value made every delay after the first zero. ([#205](https://github.com/cenkalti/backoff/pull/205))
+- `ExponentialBackOff` treats an `InitialInterval` of zero or below as `DefaultInitialInterval`. Previously every delay was zero and never grew, so a struct literal that omitted the field retried in a tight loop.
+- `ConstantBackOff` returns zero for a negative `Interval`. Previously an `Interval` of -1ns equaled `Stop` and ended retries after the first failure.
+
 ## [7.1.0] - 2026-12-21
 
 ### Added
