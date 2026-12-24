@@ -58,12 +58,13 @@ func (b *StopBackOff) NextBackOff() time.Duration { return Stop }
 // ConstantBackOff is a backoff policy that always returns the same backoff delay.
 // This is in contrast to an exponential backoff policy,
 // which returns a delay that grows longer as you call [BackOff.NextBackOff] over and over again.
+// A negative Interval acts as zero; use [StopBackOff] to stop retrying.
 type ConstantBackOff struct {
 	Interval time.Duration
 }
 
 func (b *ConstantBackOff) Reset()                     {}
-func (b *ConstantBackOff) NextBackOff() time.Duration { return b.Interval }
+func (b *ConstantBackOff) NextBackOff() time.Duration { return max(b.Interval, 0) }
 
 func NewConstantBackOff(d time.Duration) *ConstantBackOff {
 	return &ConstantBackOff{Interval: d}

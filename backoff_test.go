@@ -25,3 +25,11 @@ func TestConstantBackOff(t *testing.T) {
 		t.Error("invalid interval")
 	}
 }
+
+func TestConstantBackOffNegativeIntervalIsZero(t *testing.T) {
+	for _, d := range []time.Duration{Stop, -time.Second} {
+		if got := NewConstantBackOff(d).NextBackOff(); got != 0 {
+			t.Errorf("Interval %v: got %v, want 0", d, got)
+		}
+	}
+}
