@@ -25,7 +25,7 @@ var (
 // retrying stopped (Cause), so callers never lose either piece of information.
 //
 // Inspect it with [errors.Is], [errors.As], or [AsRetryError], or use
-// [LastError] to get the error Retry returned before v6:
+// [LastError] to get the underlying error:
 //
 //	result, err := backoff.Retry(ctx, op)
 //	switch {
@@ -73,7 +73,7 @@ func AsRetryError(err error) *RetryError {
 	return re
 }
 
-// LastError returns the error Retry returned before v6: the last operation
+// LastError returns the error that made [Retry] stop: the last operation
 // error when err is a [*RetryError] that stopped because of [ErrPermanent],
 // [ErrExhausted] or [ErrMaxElapsedTime], and the context's cause when it
 // stopped because the context ended. Any other err, including nil, is returned
