@@ -343,6 +343,122 @@ func TestRetryPermanentError(t *testing.T) {
 	}
 }
 
+func TestPermanentIdempotent(t *testing.T) {
+	opErr := errors.New("operation error")
+
+	t.Run("direct double wrap", func(t *testing.T) {
+		once := Permanent(opErr)
+		twice := Permanent(once)
+		if twice != once {
+			t.Errorf("Permanent(Permanent(err)) wrapped again: got %T, want original wrapper", twice)
+		}
+		if got := errors.Unwrap(twice); got != opErr {
+			t.Errorf("errors.Unwrap(Permanent(Permanent(err))) = %v (%T), want %v", got, got, opErr)
+		}
+
+		_, err := Retry(
+			context.Background(),
+			func() (bool, error) { return false, twice },
+			withTimer(&testTimer{}),
+		)
+		re := AsRetryError(err)
+		if re == nil {
+			t.Fatalf("result is not a *RetryError: %v", err)
+		}
+		if re.Cause != ErrPermanent {
+			t.Errorf("Cause = %v, want ErrPermanent", re.Cause)
+		}
+		if re.LastErr != opErr {
+			t.Errorf("LastErr = %v (%T), want %v", re.LastErr, re.LastErr, opErr)
+		}
+		if last := LastError(err); last != opErr || errors.Is(last, ErrPermanent) {
+			t.Errorf("LastError = %v (%T) (ErrPermanent=%v), want plain %v", last, last, errors.Is(last, ErrPermanent), opErr)
+		}
+	})
+
+	t.Run("wrapped permanent re-marked permanent", func(t *testing.T) {
+		wrapped := fmt.Errorf("fetch: %w", Permanent(opErr))
+		err := Permanent(wrapped)
+		if err != wrapped {
+			t.Errorf("Permanent(wrapped) wrapped again: got %T", err)
+		}
+		if !errors.Is(err, ErrPermanent) || !errors.Is(err, opErr) {
+			t.Errorf("Permanent(wrapped) lost error chain: %v", err)
+		}
+
+		_, retryErr := Retry(
+			context.Background(),
+			func() (bool, error) { return false, err },
+			withTimer(&testTimer{}),
+		)
+		re := AsRetryError(retryErr)
+		if re == nil {
+			t.Fatalf("result is not a *RetryError: %v", retryErr)
+		}
+		if re.Cause != ErrPermanent {
+			t.Errorf("Cause = %v, want ErrPermanent", re.Cause)
+		}
+		if re.LastErr != opErr {
+			t.Errorf("LastErr = %v (%T), want %v", re.LastErr, re.LastErr, opErr)
+		}
+		if last := LastError(retryErr); errors.Is(last, ErrPermanent) {
+			t.Errorf("LastError leaked permanent marker: %v", last)
+		}
+	})
+
+	t.Run("last error does not abort outer retry", func(t *testing.T) {
+		_, innerErr := Retry(
+			context.Background(),
+			func() (int, error) { return 0, Permanent(Permanent(opErr)) },
+			withTimer(&testTimer{}),
+		)
+
+		calls := 0
+		res, err := Retry(
+			context.Background(),
+			func() (int, error) {
+				calls++
+				if calls == 1 {
+					return 0, LastError(innerErr)
+				}
+				return 42, nil
+			},
+			WithBackOff(&ZeroBackOff{}),
+			withTimer(&testTimer{}),
+		)
+		if err != nil || res != 42 || calls != 2 {
+			t.Fatalf("outer Retry = (%d, %v) after %d calls, want (42, nil) after 2 calls", res, err, calls)
+		}
+	})
+
+	t.Run("permanent RetryError can be marked permanent for outer retry", func(t *testing.T) {
+		_, innerErr := Retry(
+			context.Background(),
+			func() (int, error) { return 0, Permanent(opErr) },
+			withTimer(&testTimer{}),
+		)
+
+		calls := 0
+		_, outerErr := Retry(
+			context.Background(),
+			func() (int, error) {
+				calls++
+				return 0, Permanent(innerErr)
+			},
+			WithMaxTries(3),
+			WithBackOff(&ZeroBackOff{}),
+			withTimer(&testTimer{}),
+		)
+		if calls != 1 {
+			t.Fatalf("outer Retry ran %d attempts, want 1", calls)
+		}
+		re := AsRetryError(outerErr)
+		if re == nil || re.Cause != ErrPermanent || re.LastErr != innerErr {
+			t.Errorf("outer RetryError = %#v, want Cause=ErrPermanent LastErr=innerErr", re)
+		}
+	})
+}
+
 // Permanent error bubbles up when WithMaxTries(1)
 // https://github.com/cenkalti/backoff/issues/177
 func TestIssue177(t *testing.T) {
