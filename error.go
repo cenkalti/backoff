@@ -25,7 +25,7 @@ var (
 // retrying stopped (Cause), so callers never lose either piece of information.
 //
 // Inspect it with [errors.Is], [errors.As], or [AsRetryError], or use
-// [LastError] to get only the operation's error:
+// [LastError] to get the error Retry returned before v6:
 //
 //	result, err := backoff.Retry(ctx, op)
 //	switch {
@@ -73,21 +73,30 @@ func AsRetryError(err error) *RetryError {
 	return re
 }
 
-// LastError returns the last operation error when err is a [*RetryError],
-// and err otherwise (including nil). Use it to report the operation's own
-// error, as Retry did before v6, when the reason retrying stopped does not
-// matter. It does not search err's chain: an error that wraps a RetryError is
-// returned unchanged, so its added context is kept.
+// LastError returns the error Retry returned before v6: the last operation
+// error when err is a [*RetryError] that stopped because of [ErrPermanent],
+// [ErrExhausted] or [ErrMaxElapsedTime], and the context's cause when it
+// stopped because the context ended. Any other err, including nil, is returned
+// unchanged. It does not search err's chain: an error that wraps a RetryError
+// is returned unchanged, so its added context is kept.
 func LastError(err error) error {
-	if re, ok := err.(*RetryError); ok && re.LastErr != nil {
-		return re.LastErr
+	re, ok := err.(*RetryError)
+	if !ok {
+		return err
+	}
+	switch re.Cause {
+	case ErrPermanent, ErrExhausted, ErrMaxElapsedTime:
+		if re.LastErr != nil {
+			return re.LastErr
+		}
+		return err
+	}
+	if re.Cause != nil {
+		return re.Cause
 	}
 	return err
 }
 
-// permanent marks an operation error as non-retriable. It is an internal
-// transport produced by [Permanent] and consumed by [Retry], which converts it
-// into a [RetryError] with Cause [ErrPermanent]. It is never returned to callers.
 type permanent struct {
 	err error
 }

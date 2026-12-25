@@ -993,11 +993,28 @@ func TestLastError(t *testing.T) {
 		{"retry error without last error", noLastErr, noLastErr},
 		{"wrapped retry error", wrapped, wrapped},
 		{"plain error", plain, plain},
+		{"context canceled", &RetryError{LastErr: opErr, Cause: context.Canceled}, context.Canceled},
+		{"context deadline", &RetryError{LastErr: opErr, Cause: context.DeadlineExceeded}, context.DeadlineExceeded},
+		{"permanent", &RetryError{LastErr: opErr, Cause: ErrPermanent}, opErr},
+		{"max elapsed time", &RetryError{LastErr: opErr, Cause: ErrMaxElapsedTime}, opErr},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := LastError(tc.err); got != tc.want {
 				t.Fatalf("LastError() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLastErrorContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	opErr := errors.New("op failed")
+	_, err := Retry(ctx, func() (struct{}, error) {
+		cancel()
+		return struct{}{}, opErr
+	}, WithBackOff(NewConstantBackOff(time.Hour)))
+
+	if got := LastError(err); got != context.Canceled {
+		t.Fatalf("LastError() = %v, want %v", got, context.Canceled)
 	}
 }
