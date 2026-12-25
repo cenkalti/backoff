@@ -94,10 +94,17 @@ type permanent struct {
 
 // Permanent wraps err to signal that [Retry] should stop immediately instead of
 // retrying. [Retry] then returns a [*RetryError] with Cause [ErrPermanent] and
-// LastErr set to err. Permanent(nil) returns nil.
+// LastErr set to err. Permanent(nil) returns nil. If err is already permanent
+// (directly or wrapped), Permanent returns it unchanged.
 func Permanent(err error) error {
 	if err == nil {
 		return nil
+	}
+	// Avoid nesting the internal *permanent marker: Retry only peels one
+	// layer, so a second wrapper would leak *permanent into RetryError.LastErr.
+	var perm *permanent
+	if errors.As(err, &perm) {
+		return err
 	}
 	return &permanent{err: err}
 }
