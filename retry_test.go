@@ -757,6 +757,87 @@ func TestRetryErrorString(t *testing.T) {
 	}
 }
 
+// https://github.com/cenkalti/backoff/issues/207
+func TestRetryNegativeMaxElapsedTime(t *testing.T) {
+	opErr := errors.New("operation error")
+	ctxErr := errors.New("cancelled by caller")
+	ctx := context.Background()
+	cancelled, cancel := context.WithCancelCause(ctx)
+	cancel(ctxErr)
+
+	for _, tt := range []struct {
+		name      string
+		limit     time.Duration
+		ctx       context.Context
+		err       error
+		backOff   BackOff
+		maxTries  uint
+		wantCause error
+	}{
+		{"-10ms", -10 * time.Millisecond, ctx, opErr, &ZeroBackOff{}, 5, ErrMaxElapsedTime},
+		{"-1ns", -1, ctx, opErr, &ZeroBackOff{}, 5, ErrMaxElapsedTime},
+		{"MinInt64", time.Duration(math.MinInt64), ctx, opErr, &ZeroBackOff{}, 5, ErrMaxElapsedTime},
+		{"permanent", -1, ctx, Permanent(opErr), &ZeroBackOff{}, 5, ErrPermanent},
+		{"max tries", -1, ctx, opErr, &ZeroBackOff{}, 1, ErrExhausted},
+		{"cancelled", -1, cancelled, opErr, &ZeroBackOff{}, 5, ctxErr},
+		{"stop", -1, ctx, opErr, &StopBackOff{}, 5, ErrExhausted},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tm := &spyTimer{}
+			calls, notifications := 0, 0
+			_, err := Retry(tt.ctx,
+				func() (int, error) {
+					calls++
+					return 0, tt.err
+				},
+				WithBackOff(tt.backOff),
+				WithMaxTries(tt.maxTries),
+				WithMaxElapsedTime(tt.limit),
+				WithNotify(func(error, time.Duration) { notifications++ }),
+				withTimer(tm),
+			)
+			if calls != 1 || notifications != 0 || len(tm.starts) != 0 {
+				t.Errorf("calls = %d, notifications = %d, waits = %v, want 1, 0, []", calls, notifications, tm.starts)
+			}
+			re, ok := err.(*RetryError)
+			if !ok {
+				t.Fatalf("result is not a *RetryError: %v", err)
+			}
+			if re.Cause != tt.wantCause {
+				t.Errorf("Cause = %v, want %v", re.Cause, tt.wantCause)
+			}
+			if re.LastErr != opErr {
+				t.Errorf("LastErr = %v, want %v", re.LastErr, opErr)
+			}
+		})
+	}
+
+	t.Run("first attempt succeeds", func(t *testing.T) {
+		calls := 0
+		res, err := Retry(ctx, func() (int, error) {
+			calls++
+			return 42, nil
+		}, WithMaxElapsedTime(-1))
+		if res != 42 || err != nil || calls != 1 {
+			t.Fatalf("Retry = (%d, %v) after %d calls, want (42, nil) after one call", res, err, calls)
+		}
+	})
+
+	t.Run("zero disables the limit", func(t *testing.T) {
+		calls := 0
+		_, err := Retry(ctx, func() (int, error) {
+			calls++
+			if calls == 1 {
+				return 0, opErr
+			}
+			return 42, nil
+		}, WithMaxElapsedTime(0), WithBackOff(NewConstantBackOff(time.Hour)), withTimer(&spyTimer{}))
+		if err != nil || calls != 2 {
+			t.Fatalf("error = %v after %d calls, want success after two calls", err, calls)
+		}
+	})
+}
+
 func TestRetryElapsedTimeOverflow(t *testing.T) {
 	const maxDuration time.Duration = math.MaxInt64
 	operationErr := errors.New("retry me")

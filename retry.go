@@ -94,6 +94,9 @@ func WithMaxTries(n uint) RetryOption {
 // The default is [DefaultMaxElapsedTime] (15 minutes), so both limits are active
 // at once unless overridden. Pass 0 to disable the elapsed-time limit and rely
 // on the context (or [WithMaxTries]) instead.
+//
+// A negative duration means the budget is already exhausted. The operation
+// runs once and is not retried if it fails.
 func WithMaxElapsedTime(d time.Duration) RetryOption {
 	return func(args *retryOptions) {
 		args.MaxElapsedTime = d
@@ -134,7 +137,13 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 	// overBudget reports whether waiting next would overrun the elapsed-time
 	// limit. Written as a subtraction so a large next cannot overflow.
 	overBudget := func(next time.Duration) bool {
-		return args.MaxElapsedTime > 0 && next > args.MaxElapsedTime-time.Since(startedAt)
+		if args.MaxElapsedTime == 0 {
+			return false
+		}
+		if args.MaxElapsedTime < 0 {
+			return true
+		}
+		return next > args.MaxElapsedTime-time.Since(startedAt)
 	}
 
 	args.BackOff.Reset()
