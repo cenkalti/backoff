@@ -197,3 +197,26 @@ func TestBackOffNonPositiveInitialIntervalUsesDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestBackOffTinyIntervalStillGrows(t *testing.T) {
+	exp := NewExponentialBackOff()
+	exp.InitialInterval = time.Nanosecond
+	exp.RandomizationFactor = 0
+	exp.Multiplier = DefaultMultiplier
+	exp.MaxInterval = time.Second
+	exp.Reset()
+
+	// 1ns * 1.5 truncates back to 1ns, so without a minimum step the
+	// interval would never grow toward MaxInterval.
+	assertEquals(t, time.Nanosecond, exp.NextBackOff())
+	assertEquals(t, 2*time.Nanosecond, exp.NextBackOff())
+	assertEquals(t, 3*time.Nanosecond, exp.NextBackOff())
+
+	var last time.Duration
+	for range 100 {
+		last = exp.NextBackOff()
+	}
+	if last <= 3*time.Nanosecond {
+		t.Fatalf("interval stalled at %v, want growth toward %v", last, exp.MaxInterval)
+	}
+}
