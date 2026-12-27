@@ -1019,6 +1019,76 @@ func TestLastErrorContextCanceled(t *testing.T) {
 	}
 }
 
+// https://github.com/cenkalti/backoff/issues/208
+func TestRetryNilBackOffAndNilOption(t *testing.T) {
+	ctx := context.Background()
+	var nilOpt RetryOption
+	opErr := errors.New("transient")
+	succeed := func() (int, error) { return 42, nil }
+
+	t.Run("nil backoff on success", func(t *testing.T) {
+		res, err := Retry(ctx, succeed, WithBackOff(nil))
+		if err != nil || res != 42 {
+			t.Fatalf("Retry = (%d, %v), want (42, nil)", res, err)
+		}
+	})
+
+	t.Run("nil backoff keeps default", func(t *testing.T) {
+		tm := &spyTimer{}
+		calls := 0
+		res, err := Retry(ctx, func() (int, error) {
+			calls++
+			if calls == 1 {
+				return 0, opErr
+			}
+			return 42, nil
+		}, WithBackOff(nil), withTimer(tm))
+		if err != nil || res != 42 || calls != 2 {
+			t.Fatalf("Retry = (%d, %v) after %d calls, want (42, nil) after 2 calls", res, err, calls)
+		}
+		if len(tm.starts) != 1 || tm.starts[0] <= 0 {
+			t.Errorf("timer waits = %v, want one positive delay", tm.starts)
+		}
+	})
+
+	t.Run("nil backoff keeps custom policy", func(t *testing.T) {
+		bo := &countingBackOff{}
+		_, err := Retry(ctx, func() (int, error) { return 0, opErr },
+			WithBackOff(bo), WithBackOff(nil), WithMaxTries(2), withTimer(&spyTimer{}))
+		if !errors.Is(err, ErrExhausted) {
+			t.Fatalf("error = %v, want ErrExhausted", err)
+		}
+		if bo.resets != 1 || bo.nexts != 1 {
+			t.Errorf("resets = %d, nexts = %d, want 1 each", bo.resets, bo.nexts)
+		}
+	})
+
+	t.Run("nil option alone", func(t *testing.T) {
+		res, err := Retry(ctx, succeed, nilOpt)
+		if err != nil || res != 42 {
+			t.Fatalf("Retry = (%d, %v), want (42, nil)", res, err)
+		}
+	})
+
+	t.Run("nil options mixed with real options", func(t *testing.T) {
+		tm := &spyTimer{}
+		calls := 0
+		_, err := Retry(ctx, func() (int, error) {
+			calls++
+			if calls > 2 {
+				t.Fatal("exceeded WithMaxTries(2)")
+			}
+			return 0, opErr
+		}, nilOpt, WithMaxTries(2), nilOpt, WithBackOff(&ZeroBackOff{}), withTimer(tm))
+		if !errors.Is(err, ErrExhausted) || calls != 2 {
+			t.Fatalf("error = %v after %d calls, want ErrExhausted after 2 calls", err, calls)
+		}
+		if len(tm.starts) != 1 || tm.starts[0] != 0 {
+			t.Errorf("timer waits = %v, want a single wait of 0", tm.starts)
+		}
+	})
+}
+
 func TestRetryNegativeMaxElapsedTime(t *testing.T) {
 	for _, limit := range []time.Duration{-1, time.Until(time.Now().Add(-time.Hour)), math.MinInt64} {
 		opErr := errors.New("operation failed")
