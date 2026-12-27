@@ -127,7 +127,12 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 	if float64(b.currentInterval) >= float64(limit)/b.Multiplier {
 		b.currentInterval = limit
 	} else {
-		b.currentInterval = time.Duration(float64(b.currentInterval) * b.Multiplier)
+		next := time.Duration(float64(b.currentInterval) * b.Multiplier)
+		// Truncation can leave a tiny interval unchanged (1ns * 1.5 is 1ns).
+		if next <= b.currentInterval {
+			next = b.currentInterval + 1
+		}
+		b.currentInterval = next
 	}
 }
 
