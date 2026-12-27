@@ -128,10 +128,7 @@ func (b *ExponentialBackOff) incrementCurrentInterval() {
 		b.currentInterval = limit
 	} else {
 		next := time.Duration(float64(b.currentInterval) * b.Multiplier)
-		// Truncation can leave a tiny interval unchanged (for example
-		// 1ns * 1.5), stalling growth below the limit. Step by 1ns so
-		// the interval still grows; currentInterval is below the limit
-		// here, so this cannot pass it.
+		// Truncation can leave a tiny interval unchanged (1ns * 1.5 is 1ns).
 		if next <= b.currentInterval {
 			next = b.currentInterval + 1
 		}
