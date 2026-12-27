@@ -1018,3 +1018,24 @@ func TestLastErrorContextCanceled(t *testing.T) {
 		t.Fatalf("LastError() = %v, want %v", got, context.Canceled)
 	}
 }
+
+func TestRetryNegativeMaxElapsedTime(t *testing.T) {
+	for _, limit := range []time.Duration{-1, time.Until(time.Now().Add(-time.Hour)), math.MinInt64} {
+		opErr := errors.New("operation failed")
+		calls := 0
+		_, err := Retry(context.Background(), func() (int, error) {
+			calls++
+			return 0, opErr
+		}, WithBackOff(&ZeroBackOff{}), WithMaxElapsedTime(limit), WithMaxTries(5))
+
+		if !errors.Is(err, ErrMaxElapsedTime) {
+			t.Errorf("limit %d: error = %v, want ErrMaxElapsedTime", limit, err)
+		}
+		if !errors.Is(err, opErr) {
+			t.Errorf("limit %d: error = %v, want it to include the operation error", limit, err)
+		}
+		if calls != 1 {
+			t.Errorf("limit %d: got %d calls, want 1", limit, calls)
+		}
+	}
+}
