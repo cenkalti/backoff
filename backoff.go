@@ -14,7 +14,10 @@
 // See Examples section below for usage examples.
 package backoff
 
-import "time"
+import (
+	"reflect"
+	"time"
+)
 
 // BackOff is a backoff policy for retrying an operation.
 type BackOff interface {
@@ -68,4 +71,18 @@ func (b *ConstantBackOff) NextBackOff() time.Duration { return max(b.Interval, 0
 
 func NewConstantBackOff(d time.Duration) *ConstantBackOff {
 	return &ConstantBackOff{Interval: d}
+}
+
+// isNilBackOff reports whether b is nil, including a typed nil pointer
+// wrapped in the interface, which a plain b == nil check misses.
+func isNilBackOff(b BackOff) bool {
+	if b == nil {
+		return true
+	}
+	v := reflect.ValueOf(b)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	}
+	return false
 }

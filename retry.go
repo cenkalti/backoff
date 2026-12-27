@@ -33,14 +33,14 @@ type retryOptions struct {
 type RetryOption func(*retryOptions)
 
 // WithBackOff configures the backoff policy used between attempts. The default
-// is [NewExponentialBackOff]. A nil [BackOff] is ignored.
+// is [NewExponentialBackOff]. A nil [BackOff] (including a typed nil) is ignored.
 //
 // [Retry] calls [BackOff.Reset] on the policy before the first attempt, so a previously
 // used policy may be passed. A [BackOff] is stateful and not safe for concurrent
 // use: give each concurrent [Retry] call its own [BackOff] rather than sharing one.
 func WithBackOff(b BackOff) RetryOption {
 	return func(args *retryOptions) {
-		if b != nil {
+		if !isNilBackOff(b) {
 			args.BackOff = b
 		}
 	}

@@ -1063,6 +1063,14 @@ func TestRetryNilBackOffAndNilOption(t *testing.T) {
 		}
 	})
 
+	t.Run("typed-nil backoff keeps default", func(t *testing.T) {
+		var bo *ExponentialBackOff
+		res, err := Retry(ctx, succeed, WithBackOff(bo))
+		if err != nil || res != 42 {
+			t.Fatalf("Retry = (%d, %v), want (42, nil)", res, err)
+		}
+	})
+
 	t.Run("nil option alone", func(t *testing.T) {
 		res, err := Retry(ctx, succeed, nilOpt)
 		if err != nil || res != 42 {
