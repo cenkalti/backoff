@@ -105,8 +105,6 @@ func TestTickerNoTickAfterStop(t *testing.T) {
 }
 
 func TestTickerNilBackOff(t *testing.T) {
-	// A nil BackOff uses the default exponential policy, as in Retry,
-	// instead of panicking in NewTicker.
 	ticker := NewTicker(nil)
 	if _, ok := ticker.b.(*ExponentialBackOff); !ok {
 		t.Errorf("ticker policy = %T, want *ExponentialBackOff", ticker.b)
