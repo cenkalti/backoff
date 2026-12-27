@@ -103,3 +103,15 @@ func TestTickerNoTickAfterStop(t *testing.T) {
 		}
 	}
 }
+
+func TestTickerNilBackOff(t *testing.T) {
+	ticker := NewTicker(nil)
+	if _, ok := ticker.b.(*ExponentialBackOff); !ok {
+		t.Errorf("ticker policy = %T, want *ExponentialBackOff", ticker.b)
+	}
+	<-ticker.C // the first tick is guaranteed
+	ticker.Stop()
+	if _, ok := <-ticker.C; ok {
+		t.Error("expected ticker channel to be closed after Stop")
+	}
+}

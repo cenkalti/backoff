@@ -25,7 +25,13 @@ type Ticker struct {
 // is called or [BackOff] stops. It is not safe to manipulate the
 // provided backoff policy (notably calling [BackOff.NextBackOff] or [BackOff.Reset])
 // while the ticker is running.
+//
+// A nil [BackOff] uses the default policy, [NewExponentialBackOff],
+// as in [Retry].
 func NewTicker(b BackOff) *Ticker {
+	if b == nil {
+		b = NewExponentialBackOff()
+	}
 	c := make(chan time.Time)
 	t := &Ticker{
 		C:     c,
