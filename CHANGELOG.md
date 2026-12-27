@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.1.4] - 2026-12-26
+
+### Fixed
+
+- `WithMaxElapsedTime` with a negative duration, such as `time.Until` a deadline that has passed, counts as a limit already reached: the operation runs once and is not retried. Previously a negative duration disabled the limit. ([#212](https://github.com/cenkalti/backoff/pull/212))
+- `ExponentialBackOff` grows a tiny interval by at least 1ns per step. Previously truncation could leave it unchanged, for example 1ns × 1.5, so it never grew. ([#210](https://github.com/cenkalti/backoff/pull/210))
+- `Retry` ignores nil options, and `WithBackOff(nil)` keeps the current policy. Previously both panicked. ([#213](https://github.com/cenkalti/backoff/pull/213))
+
 ## [7.1.3] - 2026-12-25
 
 ### Fixed
