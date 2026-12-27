@@ -29,18 +29,20 @@ type retryOptions struct {
 	MaxElapsedTime time.Duration // Maximum total time for all retries.
 }
 
-// RetryOption configures the behavior of [Retry].
+// RetryOption configures the behavior of [Retry]. Nil options are ignored.
 type RetryOption func(*retryOptions)
 
 // WithBackOff configures the backoff policy used between attempts. The default
-// is [NewExponentialBackOff].
+// is [NewExponentialBackOff]. A nil [BackOff] is ignored.
 //
 // [Retry] calls [BackOff.Reset] on the policy before the first attempt, so a previously
 // used policy may be passed. A [BackOff] is stateful and not safe for concurrent
 // use: give each concurrent [Retry] call its own [BackOff] rather than sharing one.
 func WithBackOff(b BackOff) RetryOption {
 	return func(args *retryOptions) {
-		args.BackOff = b
+		if b != nil {
+			args.BackOff = b
+		}
 	}
 }
 
@@ -124,7 +126,9 @@ func Retry[T any](ctx context.Context, operation Operation[T], opts ...RetryOpti
 
 	// Apply user-provided options to the default settings.
 	for _, opt := range opts {
-		opt(args)
+		if opt != nil {
+			opt(args)
+		}
 	}
 
 	defer args.Timer.Stop()
