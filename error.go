@@ -56,12 +56,18 @@ type RetryError struct {
 
 // Error returns a single-line representation of the cause and last error.
 func (e *RetryError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
 	return fmt.Sprintf("%s (last error: %s)", e.Cause, e.LastErr)
 }
 
 // Unwrap returns the cause and the last operation error so both can be
 // matched with [errors.Is] and [errors.As].
 func (e *RetryError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
 	return []error{e.Cause, e.LastErr}
 }
 
@@ -81,7 +87,7 @@ func AsRetryError(err error) *RetryError {
 // is returned unchanged, so its added context is kept.
 func LastError(err error) error {
 	re, ok := err.(*RetryError)
-	if !ok {
+	if !ok || re == nil {
 		return err
 	}
 	switch re.Cause {
@@ -119,10 +125,20 @@ func Permanent(err error) error {
 }
 
 // Error returns the wrapped error's message.
-func (e *permanent) Error() string { return e.err.Error() }
+func (e *permanent) Error() string {
+	if e == nil || e.err == nil {
+		return "<nil>"
+	}
+	return e.err.Error()
+}
 
 // Unwrap returns the wrapped error.
-func (e *permanent) Unwrap() error { return e.err }
+func (e *permanent) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.err
+}
 
 // Is reports a match against [ErrPermanent] so a [Permanent] error can be detected
 // with [errors.Is] even before [Retry] converts it into a [RetryError].
@@ -160,6 +176,9 @@ func RetryAfter(d time.Duration, cause error) error {
 
 // Error returns a string representation of the RetryAfter error.
 func (e *RetryAfterError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
 	if e.err != nil {
 		return fmt.Sprintf("%s (retry after %s)", e.err, e.Duration)
 	}

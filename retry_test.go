@@ -1109,3 +1109,31 @@ func TestRetryNegativeMaxElapsedTime(t *testing.T) {
 		}
 	}
 }
+
+func TestTypedNilErrorsDoNotPanicWhenPrinted(t *testing.T) {
+	var rae *RetryAfterError
+	if got := rae.Error(); got != "<nil>" {
+		t.Errorf("typed-nil RetryAfterError Error() = %q, want %q", got, "<nil>")
+	}
+	var re *RetryError
+	if got := re.Error(); got != "<nil>" {
+		t.Errorf("typed-nil RetryError Error() = %q, want %q", got, "<nil>")
+	}
+	if got := LastError(re); got != error(re) {
+		t.Errorf("LastError(typed-nil RetryError) = %v, want it unchanged", got)
+	}
+
+	// An operation that always returns a typed-nil *RetryAfterError is
+	// retried like a plain error; when retries are exhausted, printing the
+	// resulting RetryError must not panic either.
+	_, err := Retry(context.Background(), func() (int, error) {
+		var rae *RetryAfterError
+		return 0, rae
+	}, WithMaxTries(1), WithMaxElapsedTime(0))
+	if !errors.Is(err, ErrExhausted) {
+		t.Fatalf("error = %v, want ErrExhausted", err)
+	}
+	if got := err.Error(); got == "" {
+		t.Error("exhausted typed-nil error printed as empty string")
+	}
+}
